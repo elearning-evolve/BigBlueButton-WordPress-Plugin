@@ -1,0 +1,30 @@
+# .github/workflows/staging-deploy.yml
+# On every push, ask staging to deploy. Staging's repos.conf decides whether this branch is the one
+# it follows; pushes to other branches are skipped there in a second.
+name: Staging deploy
+
+on:
+  push:
+
+concurrency:
+  group: staging-deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Deploy to staging
+        env:
+          KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          HOST: ${{ secrets.STAGING_HOST }}
+          PORT: ${{ secrets.STAGING_PORT }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          FOLDER: video-conferencing-with-bbb
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -p "${PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "staging@$HOST" "$FOLDER ${GITHUB_REF_NAME} ${GITHUB_SHA}"
